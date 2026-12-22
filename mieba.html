@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#020308">
+<title>奇妙角色圣诞树</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020308}
+canvas{display:block;width:100%;height:100%;touch-action:manipulation}
+.tip{position:fixed;top:14px;left:0;right:0;text-align:center;color:#b8c5ce;font:10px system-ui;letter-spacing:3px;opacity:.65;pointer-events:none}
+.switch{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);border:1px solid #ffffff55;border-radius:30px;background:#10151dcc;color:#fff;padding:11px 19px;font:13px system-ui;letter-spacing:1px;backdrop-filter:blur(8px)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="tip">✦ A VERY UNUSUAL CHRISTMAS ✦</div>
+<button class="switch" id="switch">切换圣诞树角色 ✨</button>
+<script>
+(()=>{
+const c=document.getElementById('c'),x=c.getContext('2d');let W,H,D,mode=0,start=0,stars=[],twinkles=[];
+const rand=(a,b)=>a+Math.random()*(b-a);
+function resize(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D;x.setTransform(D,0,0,D,0,0);
+stars=Array.from({length:Math.floor(W*H/1500)},()=>({x:rand(0,W),y:rand(0,H),r:rand(.5,2),p:rand(0,6)}));
+}
+function text(t,y,size,color,rot=0){x.save();x.translate(W/2,y);x.rotate(rot);x.textAlign='center';x.font=`bold ${size}px Georgia`;x.fillStyle=color;x.shadowColor=color;x.shadowBlur=13;x.fillText(t,0,0);x.restore()}
+function limb(a,b,w,col){x.strokeStyle=col;x.lineWidth=w;x.lineCap='round';x.beginPath();x.moveTo(...a);x.quadraticCurveTo((a[0]+b[0])/2+rand(-4,4),(a[1]+b[1])/2,b[0],b[1]);x.stroke()}
+function alien(cx,cy,s,pose){
+ const skin='#e8a92e',shade='#a66a19';
+ x.save();x.translate(cx,cy);x.scale(s,s);
+ // legs
+ limb([-10,35],[-18,59],9,shade);limb([10,35],[19,58],9,shade);
+ // body
+ let g=x.createLinearGradient(-25,-35,25,45);g.addColorStop(0,'#ffd96a');g.addColorStop(.55,skin);g.addColorStop(1,shade);
+ x.fillStyle=g;x.beginPath();x.ellipse(0,0,28,43,0,0,Math.PI*2);x.fill();
+ // head
+ x.fillStyle='#efb943';x.beginPath();x.ellipse(0,-34,27,28,0,0,Math.PI*2);x.fill();
+ // arms
+ limb([-22,-3],[-34,pose? -26:12],10,skin);limb([22,-3],[34,pose? -25:14],10,skin);
+ // eyes
+ for(const ex of [-11,11]){x.fillStyle='#356c3c';x.beginPath();x.ellipse(ex,-39,7,9,0,0,Math.PI*2);x.fill();x.fillStyle='#071b12';x.beginPath();x.arc(ex,-39,3.4,0,Math.PI*2);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(ex-2,-42,2,0,Math.PI*2);x.fill()}
+ x.strokeStyle='#704519';x.lineWidth=2;x.beginPath();x.moveTo(-5,-22);x.quadraticCurveTo(0,-19,5,-22);x.stroke();
+ if(pose){x.strokeStyle=shade;x.lineWidth=3;x.beginPath();x.moveTo(31,-24);x.lineTo(39,-34);x.lineTo(42,-24);x.stroke()}
+ x.restore();
+}
+function titan(cx,cy,s,pose){
+ x.save();x.translate(cx,cy);x.scale(s,s);
+ const purple='#66516b',light='#a28ca2',dark='#282330';
+ // legs
+ limb([-12,38],[-22,62],13,dark);limb([12,38],[22,62],13,dark);
+ // body
+ x.fillStyle=dark;x.beginPath();x.moveTo(-28,-23);x.lineTo(28,-23);x.lineTo(24,40);x.quadraticCurveTo(0,52,-24,40);x.closePath();x.fill();
+ // sailor collar
+ x.fillStyle='#d8ded9';x.beginPath();x.moveTo(-25,-22);x.lineTo(0,-8);x.lineTo(25,-22);x.lineTo(18,-3);x.lineTo(0,6);x.lineTo(-18,-3);x.closePath();x.fill();
+ x.fillStyle='#9e2333';x.beginPath();x.moveTo(0,-5);x.lineTo(-10,12);x.lineTo(0,19);x.lineTo(10,12);x.closePath();x.fill();
+ // arms
+ limb([-24,-8],[-36,24],14,purple);limb([24,-8],[36,24],14,purple);
+ // head and chin
+ x.fillStyle=light;x.beginPath();x.ellipse(0,-39,26,30,0,0,Math.PI*2);x.fill();
+ x.fillStyle=purple;x.beginPath();x.moveTo(-22,-43);x.lineTo(-17,-18);x.lineTo(-8,-10);x.lineTo(8,-10);x.lineTo(18,-18);x.lineTo(22,-43);x.closePath();x.fill();
+ // brow, eyes, nose, chin grooves
+ x.strokeStyle='#392e3b';x.lineWidth=3;x.beginPath();x.moveTo(-17,-48);x.lineTo(-5,-45);x.moveTo(5,-45);x.lineTo(17,-48);x.stroke();
+ x.fillStyle='#e7d6b5';for(let ex of [-10,10]){x.beginPath();x.arc(ex,-40,2.5,0,Math.PI*2);x.fill()}
+ x.strokeStyle='#4c3c4c';x.lineWidth=2;x.beginPath();x.moveTo(-8,-27);x.lineTo(-5,-22);x.moveTo(0,-27);x.lineTo(0,-21);x.moveTo(8,-27);x.lineTo(5,-22);x.stroke();
+ x.restore();
+}
+function draw(ms){
+ const t=ms/1000; x.clearRect(0,0,W,H);
+ let bg=x.createRadialGradient(W/2,H*.45,5,W/2,H*.5,Math.max(W,H)*.8);bg.addColorStop(0,'#10121b');bg.addColorStop(1,'#000');x.fillStyle=bg;x.fillRect(0,0,W,H);
+ for(const a of stars){let q=.35+.65*(.5+.5*Math.sin(t*2+a.p));x.fillStyle=`rgba(255,255,255,${q})`;x.beginPath();x.arc(a.x,a.y,a.r,0,7);x.fill()}
+ // tree arrangement
+ const base=Math.min(H*.69,H-210),unit=Math.min(W/7.7,62),rows=[1,2,3,4];
+ let k=0; rows.forEach((n,r)=>{for(let j=0;j<n;j++){let xx=W/2+(j-(n-1)/2)*unit*1.42, yy=base-(3-r)*unit*1.18;let sc=unit/58*(r===0?.92:1);if(mode===0)alien(xx,yy,sc,(k%3===0));else titan(xx,yy,sc,k%2===0);k++}});
+ // glowing tree spiral
+ x.save();x.strokeStyle='#9bffb5';x.lineWidth=4;x.lineCap='round';x.shadowColor='#8dffad';x.shadowBlur=13;x.beginPath();
+ for(let i=0;i<=360;i++){let u=i/360,yy=base-((H*.47)*u),rr=(W*.37)*(1-u)+8,ang=u*Math.PI*2*3.15-t*.25,xx=W/2+Math.cos(ang)*rr;if(i===0)x.moveTo(xx,yy);else x.lineTo(xx,yy)}x.stroke();x.restore();
+ // star ornaments
+ for(let i=0;i<17;i++){let u=(i+.5)/18,ang=u*Math.PI*6.3-t*.25,rr=W*.34*(1-u)+8,xx=W/2+Math.cos(ang)*rr,yy=base-H*.47*u;x.save();x.translate(xx,yy);x.rotate(t*.3+i);x.fillStyle='#ffe56b';x.shadowColor='#ffe56b';x.shadowBlur=13;x.beginPath();for(let z=0;z<10;z++){let a=-Math.PI/2+z*Math.PI/5,r=z%2?5:11;x.lineTo(Math.cos(a)*r,Math.sin(a)*r)}x.closePath();x.fill();x.restore()}
+ // top star
+ x.save();x.translate(W/2,base-H*.49-8);x.rotate(Math.sin(t)*.1);x.fillStyle='#fff18a';x.shadowColor='#ffe65b';x.shadowBlur=25;x.beginPath();for(let z=0;z<10;z++){let a=-Math.PI/2+z*Math.PI/5,r=z%2?11:30;x.lineTo(Math.cos(a)*r,Math.sin(a)*r)}x.closePath();x.fill();x.restore();
+ // festive doodles and text
+ text('Merry Christmas',Math.max(95,base-H*.51-48),Math.min(27,W*.065),'#ffd75d',-.12);
+ text('M E R R Y',base+78,24,'#63edb2');text('C H R I S T M A S',base+108,21,'#ff6d9a');
+ // gift boxes
+ x.save();x.translate(W*.82,base+62);x.fillStyle='#0d9b68';x.fillRect(-19,-18,38,34);x.fillStyle='#e33b4d';x.fillRect(-4,-18,8,34);x.fillRect(-19,-5,38,7);x.strokeStyle='#e33b4d';x.lineWidth=4;x.beginPath();x.ellipse(-7,-22,8,5,-.5,0,7);x.ellipse(7,-22,8,5,.5,0,7);x.stroke();x.restore();
+ // hanging stars
+ x.strokeStyle='#8b8c77';x.lineWidth=1;x.beginPath();x.moveTo(W*.12,base+28);x.quadraticCurveTo(W/2,base+48,W*.88,base+28);x.stroke();
+ for(let i=0;i<9;i++){let xx=W*.15+i*W*.087,yy=base+29+Math.sin(i/8*Math.PI)*15;x.fillStyle=i%2?'#f9d86a':'#f6a8b6';x.beginPath();x.arc(xx,yy,3,0,7);x.fill()}
+ requestAnimationFrame(draw);
+}
+document.getElementById('switch').onclick=()=>{mode=1-mode;document.getElementById('switch').textContent=mode?'切换成黄色小怪兽 🟡':'切换成紫色宇宙人 💜'};
+addEventListener('resize',resize);resize();requestAnimationFrame(draw);
+})();
+</script>
+</body></html>

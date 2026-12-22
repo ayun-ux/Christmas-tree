@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#020612">
+<title>Frozen Crystal Christmas Tree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #020612;
+    color: #eaf8ff;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+  }
+  canvas:active {
+    cursor: grabbing;
+  }
+  .message {
+    position: fixed;
+    bottom: max(5.5vh, 28px);
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: 'Great Vibes', Georgia, 'Times New Roman', serif;
+    font-size: clamp(38px, 9.5vw, 72px);
+    font-weight: 400;
+    letter-spacing: 1px;
+    color: #f6fdff;
+    text-shadow:
+      0 0 8px rgba(255, 255, 255, 0.95),
+      0 0 20px rgba(145, 232, 255, 0.85),
+      0 0 42px rgba(64, 178, 255, 0.65),
+      0 0 70px rgba(32, 120, 220, 0.45);
+    opacity: 0;
+    transform: translateY(10px);
+    animation: fadeInWish 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.8s forwards;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .hint {
+    position: fixed;
+    top: max(18px, 2.5vh);
+    left: 0;
+    right: 0;
+    text-align: center;
+    font: 10px/1.4 system-ui, -apple-system, sans-serif;
+    letter-spacing: 3.5px;
+    color: rgba(176, 224, 255, 0.45);
+    pointer-events: none;
+    z-index: 2;
+    text-transform: uppercase;
+  }
+  @keyframes fadeInWish {
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+</style>
+</head>
+<body>
+<!-- Full-screen high-DPI canvas for the 3D crystal Christmas tree -->
+<canvas id="scene"></canvas>
+
+<!-- Subtle top caption and glowing cursive Merry Christmas title -->
+<div class="hint">✦ &nbsp; Drag to Spin &nbsp; · &nbsp; Tap for Sparkles &nbsp; ✦</div>
+<div class="message">Merry Christmas</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+
+  // Viewport & animation state
+  let w = 0, h = 0, dpr = 1;
+  let treeH = 0, baseY = 0, maxR = 0, centerX = 0;
+
+  // Scene collections
+  let stars = [];
+  let snow = [];
+  let treeParticles = [];
+  let ornaments = [];
+  let ribbonSparks = [];
+  let burstParticles = [];
+  let groundDust = [];
+
+  // Rotation & interaction physics
+  let rotation = 0;
+  let baseSpeed = 0.0028;
+  let spinVelocity = 0;
+  let isDragging = false;
+  let lastPointerX = 0;
+  let dragDistance = 0;
+  let lastTime = 0;
+
+  // Helpers
+  const rand = (min, max) => min + Math.random() * (max - min);
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+  /**
+   * Computes layered pine-branch radius factor for a given normalized height u (0 = bottom, 1 = top).
+   * Creates 10 lush, overlapping conical tiers that flare outward at each tier base.
+   */
+  function getTierProfile(u) {
+    const tiers = 10;
+    const cone = Math.pow(1 - u, 0.88);
+    // Position within current tier [0..1), 0 = bottom flare, 1 = upper tuck
+    const tierPhase = (u * tiers) % 1;
+    // Sharp flare near the bottom of each branch tier, smooth taper upward
+    const flare = 0.62 + 0.48 * Math.pow(1 - tierPhase, 0.72);
+    // Soften flare at the very tip
+    const tipBlend = u > 0.88 ? (1 - u) / 0.12 : 1;
+    return cone * (1 + (flare - 1) * tipBlend);
+  }
+
+  /**
+   * Initializes all procedural 3D geometry and background elements based on screen size.
+   */
+  function initScene() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    centerX = w / 2;
+    treeH = Math.min(h * 0.63, 560);
+    baseY = h * 0.74;
+    maxR = Math.min(w * 0.37, treeH * 0.46, 240);
+
+    // 1. Background twinkling starfield (360+ stars)
+    const starCount = Math.max(360, Math.floor((w * h) / 2800));
+    stars = Array.from({ length: starCount }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h * 0.92,
+      r: rand(0.35, 1.45),
+      alpha: rand(0.2, 0.92),
+      speed: rand(0.7, 2.1),
+      phase: rand(0, Math.PI * 2),
+      tint: Math.random() < 0.25 ? '#b9ebff' : (Math.random() < 0.5 ? '#e8f7ff' : '#ffffff')
+    }));
+
+    // 2. Drifting snowflakes (foreground & background depth layers)
+    const snowCount = Math.max(95, Math.floor((w * h) / 10000));
+    snow = Array.from({ length: snowCount }, () => {
+      const depth = Math.random(); // 0 = far, 1 = near
+      return {
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: rand(0.8, 3.2) * (0.45 + depth * 0.95),
+        vy: rand(12, 42) * (0.4 + depth * 0.9),
+        vx: rand(-8, 12),
+        swayAmp: rand(8, 26),
+        swaySpeed: rand(0.5, 1.6),
+        phase: rand(0, Math.PI * 2),
+        alpha: rand(0.18, 0.72) * (0.4 + depth * 0.6),
+        isFlake: depth > 0.78 && Math.random() < 0.35
+      };
+    });
+
+    // 3. Layered 3D Christmas tree particles (~4800 particles)
+    treeParticles = [];
+    const totalTreeParticles = 4800;
+    const tiers = 10;
+
+    for (let i = 0; i < totalTreeParticles; i++) {
+      // Slightly bias particles toward lower wider tiers for even visual density
+      const u = 1 - Math.pow(Math.random(), 0.78);
+      const profile = getTierProfile(u);
+
+      // Give each tier distinct branch clusters radiating outward
+      const angle = Math.random() * Math.PI * 2;
+      const tierIdx = Math.floor(u * tiers);
+      const branchCount = Math.max(5, Math.round(13 - tierIdx * 0.8));
+      const branchWave = 0.84 + 0.16 * Math.cos(angle * branchCount + tierIdx * 1.1);
+
+      // Mix outer branch needles (majority) with inner radiant core particles
+      const isCore = Math.random() < 0.18;
+      const radialFactor = isCore
+        ? Math.pow(Math.random(), 0.8) * 0.36
+        : 0.25 + 0.75 * Math.pow(Math.random(), 0.42);
+
+      const radius = profile * branchWave * radialFactor;
+      const droop = isCore ? 0 : Math.pow(radialFactor, 1.6) * 0.028 * (1 - u * 0.6);
+
+      // Color palette: crisp white, bright ice-blue, cyan, and deeper sapphire for inner/back
+      const colorRoll = Math.random();
+      let hue, sat, light;
+      if (isCore) {
+        hue = rand(192, 206);
+        sat = rand(65, 95);
+        light = rand(76, 98);
+      } else if (colorRoll < 0.26) {
+        hue = rand(192, 205);
+        sat = rand(25, 60);
+        light = rand(88, 100);
+      } else if (colorRoll < 0.75) {
+        hue = rand(196, 212);
+        sat = rand(75, 100);
+        light = rand(64, 86);
+      } else {
+        hue = rand(210, 226);
+        sat = rand(78, 98);
+        light = rand(46, 68);
+      }
+
+      treeParticles.push({
+        u: clamp(u - droop, 0, 1),
+        radius,
+        angle,
+        size: isCore ? rand(0.9, 2.2) : rand(0.55, 1.85),
+        hue,
+        sat,
+        light,
+        alpha: isCore ? rand(0.45, 0.85) : rand(0.32, 0.9),
+        twSpeed: rand(1.1, 3.8),
+        phase: rand(0, Math.PI * 2),
+        isCore
+      });
+    }
+
+    // 4. Hanging crystal bokeh orbs & 4-point diamond star sparkles (~48 ornaments)
+    ornaments = [];
+    for (let i = 0; i < 48; i++) {
+      const u = 0.06 + (i / 48) * 0.84 + rand(-0.015, 0.015);
+      const profile = getTierProfile(clamp(u, 0, 1));
+      const angle = i * 2.39996 + rand(-0.2, 0.2); // Golden angle distribution
+      const radialFactor = rand(0.76, 1.03);
+      ornaments.push({
+        u: clamp(u, 0.04, 0.92),
+        radius: profile * radialFactor,
+        angle,
+        type: i % 2 === 0 ? 'star' : 'orb',
+        size: i % 2 === 0 ? rand(5, 11) : rand(3.5, 7.5),
+        phase: rand(0, Math.PI * 2),
+        speed: rand(1.3, 2.9)
+      });
+    }
+
+    // 5. Trailing spark dust along the sweeping spiral ribbon
+    ribbonSparks = Array.from({ length: 180 }, () => ({
+      t: Math.random(), // normalized position [0..1] along spiral
+      offsetR: rand(-10, 14),
+      offsetY: rand(-8, 12),
+      size: rand(0.6, 1.9),
+      phase: rand(0, Math.PI * 2),
+      speed: rand(1.5, 4.0)
+    }));
+
+    // 6. Subtle ground reflection & frost sparkle dust beneath the tree
+    groundDust = Array.from({ length: 160 }, () => {
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.pow(Math.random(), 0.65);
+      return {
+        x: Math.cos(a) * d * maxR * 1.45,
+        y: Math.sin(a) * d * 24,
+        r: rand(0.5, 1.8),
+        alpha: (1 - d * 0.65) * rand(0.25, 0.85),
+        phase: rand(0, Math.PI * 2)
+      };
+    });
+  }
+
+  /**
+   * Projects a 3D cylindrical tree coordinate to 2D canvas coordinates.
+   */
+  function project(u, radiusNorm, angle, rot) {
+    const a = angle + rot;
+    const r = radiusNorm * maxR;
+    const yBase = baseY - u * treeH;
+    const z = Math.sin(a); // [-1 back .. +1 front]
+    const perspective = 1 + z * 0.14;
+    return {
+      x: centerX + Math.cos(a) * r * perspective,
+      y: yBase + z * r * 0.16,
+      z,
+      scale: perspective
+    };
+  }
+
+  /**
+   * Draws a sharp 4-point diamond crystal sparkle flare.
+   */
+  function drawFourPointStar(x, y, size, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = alpha;
+
+    // Soft radial halo
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 1.25);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    g.addColorStop(0.28, 'rgba(165, 236, 255, 0.55)');
+    g.addColorStop(1, 'rgba(80, 180, 255, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 1.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Elongated star spikes
+    ctx.fillStyle = '#f2fdff';
+    ctx.beginPath();
+    const inner = size * 0.13;
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.lineTo(Math.cos(a) * size, Math.sin(a) * size);
+      ctx.lineTo(Math.cos(a + Math.PI / 4) * inner, Math.sin(a + Math.PI / 4) * inner);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /**
+   * Draws the intricate multi-layered 6-pointed crystal snowflake topper with starburst flare.
+   */
+  function drawTopperSnowflake(x, y, r, t) {
+    ctx.save();
+    ctx.translate(x, y);
+    const pulse = 1 + 0.045 * Math.sin(t * 2.1);
+    const sway = Math.sin(t * 0.85) * 0.09;
+    ctx.rotate(sway);
+    ctx.scale(pulse, pulse);
+
+    // Additive radiant aura behind topper
+    ctx.globalCompositeOperation = 'lighter';
+    const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 2.8);
+    aura.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    aura.addColorStop(0.18, 'rgba(195, 245, 255, 0.65)');
+    aura.addColorStop(0.45, 'rgba(90, 200, 255, 0.22)');
+    aura.addColorStop(1, 'rgba(20, 80, 180, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle light cross rays
+    ctx.strokeStyle = 'rgba(220, 248, 255, 0.45)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 6; i++) {
+      const rayA = (i * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(rayA) * r * 1.9, Math.sin(rayA) * r * 1.9);
+      ctx.stroke();
+    }
+
+    // Intricate 6-pointed crystal branches (primary, secondary & tertiary needles)
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 3);
+
+      // Primary stem
+      ctx.strokeStyle = 'rgba(235, 252, 255, 0.95)';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -r);
+      ctx.stroke();
+
+      // Secondary feathered branches
+      const levels = [0.34, 0.56, 0.78];
+      levels.forEach((lv, idx) => {
+        const len = r * (idx === 1 ? 0.34 : 0.22);
+        const branchY = -r * lv;
+        ctx.lineWidth = idx === 1 ? 1.5 : 1.15;
+        ctx.strokeStyle = 'rgba(195, 242, 255, 0.92)';
+        ctx.beginPath();
+        ctx.moveTo(0, branchY);
+        ctx.lineTo(-len, branchY - len * 0.68);
+        ctx.moveTo(0, branchY);
+        ctx.lineTo(len, branchY - len * 0.68);
+        ctx.stroke();
+
+        // Tertiary crystalline ticks on middle branch
+        if (idx === 1) {
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(-len * 0.55, branchY - len * 0.37);
+          ctx.lineTo(-len * 0.55, branchY - len * 0.72);
+          ctx.moveTo(len * 0.55, branchY - len * 0.37);
+          ctx.lineTo(len * 0.55, branchY - len * 0.72);
+          ctx.stroke();
+        }
+      });
+
+      // Diamond crystal tip
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(0, -r - 3.5);
+      ctx.lineTo(2.4, -r + 2);
+      ctx.lineTo(0, -r + 5.5);
+      ctx.lineTo(-2.4, -r + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Inner delicate hexagon web
+    ctx.strokeStyle = 'rgba(225, 250, 255, 0.75)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 - Math.PI / 2;
+      const hx = Math.cos(a) * r * 0.28;
+      const hy = Math.sin(a) * r * 0.28;
+      if (i === 0) ctx.moveTo(hx, hy);
+      else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    // Brilliant central starburst
+    drawFourPointStar(0, 0, r * 0.62, 1);
+    ctx.restore();
+  }
+
+  /**
+   * Draws a delicate 3D-separated glowing spiral light ribbon around the tree.
+   */
+  function drawSpiralRibbon(isFront, t, rot) {
+    const turns = 5.8;
+    const steps = 420;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    let drawing = false;
+    ctx.beginPath();
+
+    for (let i = 0; i <= steps; i++) {
+      const f = i / steps; // 0 = base, 1 = tip
+      const angle = f * Math.PI * 2 * turns - t * 0.55;
+      const u = f * 0.96 + 0.015;
+      const radiusNorm = getTierProfile(u) * 1.07 + (1 - f) * 0.04;
+      const p = project(u, radiusNorm, angle, rot);
+
+      const belongs = isFront ? p.z >= 0 : p.z < 0;
+      if (belongs) {
+        if (!drawing) {
+          ctx.moveTo(p.x, p.y);
+          drawing = true;
+        } else {
+          ctx.lineTo(p.x, p.y);
+        }
+      } else {
+        drawing = false;
+      }
+    }
+
+    if (isFront) {
+      // Soft cyan outer halo
+      ctx.strokeStyle = 'rgba(115, 224, 255, 0.34)';
+      ctx.lineWidth = 6.5;
+      ctx.stroke();
+      // Crisp glowing ice-white core
+      ctx.strokeStyle = 'rgba(236, 252, 255, 0.94)';
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+    } else {
+      // Dimmer, thinner back half
+      ctx.strokeStyle = 'rgba(72, 175, 235, 0.16)';
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(165, 225, 255, 0.38)';
+      ctx.lineWidth = 1.0;
+      ctx.stroke();
+    }
+
+    // Trailing ribbon spark particles
+    for (const s of ribbonSparks) {
+      const f = (s.t + t * 0.03) % 1;
+      const angle = f * Math.PI * 2 * turns - t * 0.55;
+      const u = f * 0.96 + 0.015;
+      const radiusNorm = getTierProfile(u) * 1.07 + (1 - f) * 0.04;
+      const p = project(u, radiusNorm, angle, rot);
+
+      if ((isFront && p.z >= 0) || (!isFront && p.z < 0)) {
+        const tw = 0.35 + 0.65 * Math.sin(t * s.speed + s.phase);
+        const alpha = (isFront ? 0.9 : 0.32) * tw;
+        ctx.fillStyle = `rgba(220, 249, 255, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x + s.offsetR * p.scale * 0.4, p.y + s.offsetY * p.scale * 0.4, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Spawns a delicate burst of crystal sparkles at the user's tap/click position.
+   */
+  function spawnBurst(x, y) {
+    const count = 34;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + rand(-0.18, 0.18);
+      const speed = rand(28, 125);
+      burstParticles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - rand(5, 25),
+        size: rand(1.1, 3.2),
+        life: 1,
+        decay: rand(0.65, 1.35),
+        isStar: Math.random() < 0.25
+      });
+    }
+  }
+
+  /**
+   * Main animation frame loop.
+   */
+  function frame(now) {
+    const t = now * 0.001;
+    const dt = lastTime ? Math.min((now - lastTime) * 0.001, 0.05) : 0.016;
+    lastTime = now;
+
+    // Smooth rotation with drag inertia
+    if (!isDragging) {
+      spinVelocity *= 0.95;
+      rotation += baseSpeed + spinVelocity;
+    }
+
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. Deep midnight-blue radial gradient background
+    const bg = ctx.createRadialGradient(centerX, baseY - treeH * 0.46, 8, centerX, baseY - treeH * 0.4, Math.max(w, h) * 0.85);
+    bg.addColorStop(0, '#0c2447');
+    bg.addColorStop(0.32, '#06152c');
+    bg.addColorStop(0.68, '#030a18');
+    bg.addColorStop(1, '#010309');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle frosty nebula glow behind the tree
+    const nebula = ctx.createRadialGradient(centerX, baseY - treeH * 0.45, 5, centerX, baseY - treeH * 0.45, maxR * 2.1);
+    nebula.addColorStop(0, 'rgba(72, 185, 255, 0.16)');
+    nebula.addColorStop(0.5, 'rgba(30, 110, 200, 0.06)');
+    nebula.addColorStop(1, 'rgba(10, 35, 80, 0)');
+    ctx.fillStyle = nebula;
+    ctx.fillRect(0, 0, w, h);
+
+    // 2. Twinkling starfield
+    for (const s of stars) {
+      const tw = 0.45 + 0.55 * Math.sin(t * s.speed + s.phase);
+      ctx.globalAlpha = s.alpha * tw;
+      ctx.fillStyle = s.tint;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 3. Ground frost mist & elliptical reflection beneath tree base
+    ctx.save();
+    const mist = ctx.createRadialGradient(centerX, baseY + 12, 4, centerX, baseY + 12, maxR * 1.55);
+    mist.addColorStop(0, 'rgba(165, 232, 255, 0.28)');
+    mist.addColorStop(0.45, 'rgba(70, 165, 235, 0.11)');
+    mist.addColorStop(1, 'rgba(10, 40, 85, 0)');
+    ctx.fillStyle = mist;
+    ctx.beginPath();
+    ctx.ellipse(centerX, baseY + 12, maxR * 1.55, 28, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const gd of groundDust) {
+      const tw = 0.45 + 0.55 * Math.sin(t * 1.6 + gd.phase);
+      ctx.fillStyle = `rgba(190, 238, 255, ${gd.alpha * tw})`;
+      ctx.beginPath();
+      ctx.arc(centerX + gd.x, baseY + 10 + gd.y, gd.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Core trunk radiance at center bottom & tip
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const baseCore = ctx.createRadialGradient(centerX, baseY - treeH * 0.08, 2, centerX, baseY - treeH * 0.08, maxR * 0.42);
+    baseCore.addColorStop(0, 'rgba(190, 244, 255, 0.34)');
+    baseCore.addColorStop(1, 'rgba(40, 140, 220, 0)');
+    ctx.fillStyle = baseCore;
+    ctx.beginPath();
+    ctx.arc(centerX, baseY - treeH * 0.08, maxR * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tipCore = ctx.createRadialGradient(centerX, baseY - treeH * 0.94, 2, centerX, baseY - treeH * 0.94, maxR * 0.35);
+    tipCore.addColorStop(0, 'rgba(225, 250, 255, 0.45)');
+    tipCore.addColorStop(1, 'rgba(50, 160, 240, 0)');
+    ctx.fillStyle = tipCore;
+    ctx.beginPath();
+    ctx.arc(centerX, baseY - treeH * 0.94, maxR * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 4. Back half of the sweeping spiral light ribbon
+    drawSpiralRibbon(false, t, rotation);
+
+    // 5. Layered 3D tree particles (separated into back & front for crisp depth)
+    const backParticles = [];
+    const frontParticles = [];
+
+    for (const p of treeParticles) {
+      const q = project(p.u, p.radius, p.angle, rotation);
+      const item = { p, q };
+      if (q.z < 0) backParticles.push(item);
+      else frontParticles.push(item);
+    }
+
+    // Draw back particles (dimmer, deeper blue)
+    for (let i = 0; i < backParticles.length; i++) {
+      const { p, q } = backParticles[i];
+      const tw = 0.5 + 0.5 * Math.sin(t * p.twSpeed + p.phase);
+      const depthAlpha = 0.25 + (q.z + 1) * 0.25; // 0.25 .. 0.5
+      const a = p.alpha * depthAlpha * (0.65 + 0.35 * tw);
+      ctx.fillStyle = `hsla(${p.hue + 8}, ${p.sat}%, ${Math.max(30, p.light - 22)}%, ${a})`;
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, p.size * q.scale * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw front particles with additive blending for crystalline luminance
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < frontParticles.length; i++) {
+      const { p, q } = frontParticles[i];
+      const tw = 0.45 + 0.55 * Math.sin(t * p.twSpeed + p.phase);
+      const depthBright = 0.65 + q.z * 0.35;
+      const a = p.alpha * depthBright * (0.55 + 0.45 * tw);
+      const lightBoost = Math.min(100, p.light + q.z * 14);
+      ctx.fillStyle = `hsla(${p.hue}, ${Math.max(20, p.sat - q.z * 18)}%, ${lightBoost}%, ${a})`;
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, p.size * q.scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 6. Glowing crystal bokeh orbs & 4-point star ornaments
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const o of ornaments) {
+      const q = project(o.u, o.radius, o.angle, rotation);
+      const tw = 0.45 + 0.55 * Math.sin(t * o.speed + o.phase);
+      const depthAlpha = q.z >= 0 ? 0.65 + q.z * 0.35 : 0.25;
+      const alpha = tw * depthAlpha;
+
+      if (o.type === 'star') {
+        drawFourPointStar(q.x, q.y, o.size * q.scale * (0.75 + 0.35 * tw), alpha);
+      } else {
+        const rad = o.size * q.scale;
+        const g = ctx.createRadialGradient(q.x - rad * 0.2, q.y - rad * 0.2, 0.5, q.x, q.y, rad);
+        g.addColorStop(0, `rgba(255, 255, 255, ${alpha * 0.85})`);
+        g.addColorStop(0.4, `rgba(145, 232, 255, ${alpha * 0.45})`);
+        g.addColorStop(1, 'rgba(60, 170, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // 7. Front half of the sweeping spiral light ribbon
+    drawSpiralRibbon(true, t, rotation);
+
+    // 8. Intricate 6-pointed crystal snowflake topper
+    drawTopperSnowflake(centerX, baseY - treeH - 12, Math.min(34, maxR * 0.16), t);
+
+    // 9. Falling foreground & background snowflakes
+    for (const f of snow) {
+      f.y += f.vy * dt;
+      f.x += (f.vx + Math.sin(t * f.swaySpeed + f.phase) * f.swayAmp) * dt;
+      if (f.y > h + 10) {
+        f.y = -10;
+        f.x = Math.random() * w;
+      }
+      if (f.x < -10) f.x = w + 10;
+      if (f.x > w + 10) f.x = -10;
+
+      ctx.globalAlpha = f.alpha;
+      if (f.isFlake) {
+        ctx.strokeStyle = '#e6f9ff';
+        ctx.lineWidth = 0.8;
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(t * 0.4 + f.phase);
+        for (let i = 0; i < 3; i++) {
+          ctx.rotate(Math.PI / 3);
+          ctx.beginPath();
+          ctx.moveTo(0, -f.r * 1.4);
+          ctx.lineTo(0, f.r * 1.4);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#dff6ff';
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // 10. Interactive tap/click sparkle bursts
+    if (burstParticles.length > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = burstParticles.length - 1; i >= 0; i--) {
+        const b = burstParticles[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.vx *= 0.96;
+        b.vy = b.vy * 0.96 + 22 * dt; // subtle gravity drift
+        b.life -= b.decay * dt;
+
+        if (b.life <= 0) {
+          burstParticles.splice(i, 1);
+          continue;
+        }
+
+        if (b.isStar) {
+          drawFourPointStar(b.x, b.y, b.size * 3.2 * b.life, b.life);
+        } else {
+          ctx.fillStyle = `rgba(215, 248, 255, ${b.life})`;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.size * b.life, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  // Pointer & touch interactions (drag to spin, tap to sparkle burst)
+  canvas.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    lastPointerX = e.clientX;
+    dragDistance = 0;
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!isDragging) return;
+    const dx = e.clientX - lastPointerX;
+    lastPointerX = e.clientX;
+    dragDistance += Math.abs(dx);
+    const deltaRot = dx * 0.0085;
+    rotation += deltaRot;
+    spinVelocity = clamp(deltaRot, -0.14, 0.14);
+  });
+
+  const endDrag = (e) => {
+    if (!isDragging) return;
+    isDragging = false;
+    if (dragDistance < 8) {
+      spawnBurst(e.clientX, e.clientY);
+    }
+  };
+
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', () => { isDragging = false; });
+
+  window.addEventListener('resize', initScene);
+  window.onload = () => {
+    initScene();
+    requestAnimationFrame(frame);
+  };
+})();
+</script>
+</body>
+</html>

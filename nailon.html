@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#020308"><title>灭霸 × 奶龙 圣诞树</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020308}canvas{display:block;width:100%;height:100%;touch-action:manipulation}
+.tip{position:fixed;top:14px;left:0;right:0;text-align:center;color:#c9d6df;font:10px system-ui;letter-spacing:3px;opacity:.7;pointer-events:none}
+.switch{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);border:1px solid #ffffff55;border-radius:30px;background:#10151ddd;color:#fff;padding:12px 18px;font:13px system-ui;letter-spacing:1px;backdrop-filter:blur(8px);white-space:nowrap}
+</style></head><body>
+<canvas id="c"></canvas><div class="tip">✦ MERRY CHAOS CHRISTMAS ✦</div>
+<button class="switch" id="switch">切换：奶龙圣诞树 🐲</button>
+<script>
+(()=>{
+const c=document.getElementById('c'),g=c.getContext('2d');let W,H,D,mode=0,stars=[];
+const rand=(a,b)=>a+Math.random()*(b-a);
+function resize(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D;g.setTransform(D,0,0,D,0,0);stars=Array.from({length:Math.floor(W*H/1300)},()=>({x:rand(0,W),y:rand(0,H),r:rand(.5,1.8),p:rand(0,7)}))}
+function line(a,b,width,color){g.strokeStyle=color;g.lineWidth=width;g.lineCap='round';g.beginPath();g.moveTo(...a);g.quadraticCurveTo((a[0]+b[0])/2,(a[1]+b[1])/2-3,b[0],b[1]);g.stroke()}
+function thanos(cx,cy,s,pose,t){
+ g.save();g.translate(cx,cy);g.scale(s,s);
+ // boots and legs
+ g.fillStyle='#242832';g.beginPath();g.roundRect(-23,20,19,34,6);g.roundRect(5,20,19,34,6);g.fill();
+ g.fillStyle='#d5ad43';g.beginPath();g.roundRect(-31,48,28,12,5);g.roundRect(3,48,28,12,5);g.fill();
+ // broad armored torso
+ let a=g.createLinearGradient(-30,-22,30,42);a.addColorStop(0,'#4b5261');a.addColorStop(.5,'#202936');a.addColorStop(1,'#111720');
+ g.fillStyle=a;g.beginPath();g.moveTo(-28,-20);g.lineTo(28,-20);g.lineTo(32,28);g.quadraticCurveTo(0,45,-32,28);g.closePath();g.fill();
+ // gold armor panels
+ g.fillStyle='#c49a3d';g.beginPath();g.moveTo(-27,-18);g.lineTo(-10,-11);g.lineTo(-17,7);g.lineTo(-29,4);g.closePath();g.fill();g.beginPath();g.moveTo(27,-18);g.lineTo(10,-11);g.lineTo(17,7);g.lineTo(29,4);g.closePath();g.fill();
+ // arms
+ line([-25,-10],[-36,20],13,'#6e5b82');line([25,-10],[36,20],13,'#6e5b82');
+ g.fillStyle='#c6a047';g.beginPath();g.roundRect(-41,15,13,13,4);g.fill();g.beginPath();g.roundRect(28,15,13,13,4);g.fill();
+ // neck, head
+ g.fillStyle='#705c83';g.fillRect(-11,-32,22,15);
+ g.fillStyle='#806b94';g.beginPath();g.moveTo(-25,-61);g.quadraticCurveTo(-29,-28,-17,-18);g.lineTo(0,-10);g.lineTo(17,-18);g.quadraticCurveTo(29,-30,25,-61);g.quadraticCurveTo(0,-83,-25,-61);g.fill();
+ // chin ridges
+ g.strokeStyle='#4c3c5d';g.lineWidth=2.4;for(let q=-1;q<=1;q++){g.beginPath();g.moveTo(q*8,-24);g.lineTo(q*7,-14);g.stroke()}
+ // cheek and brow
+ g.fillStyle='#59476d';g.beginPath();g.moveTo(-23,-51);g.lineTo(-8,-47);g.lineTo(-4,-43);g.lineTo(-19,-43);g.closePath();g.fill();g.beginPath();g.moveTo(23,-51);g.lineTo(8,-47);g.lineTo(4,-43);g.lineTo(19,-43);g.closePath();g.fill();
+ g.fillStyle='#e4c7a2';g.fillRect(-14,-47,7,3);g.fillRect(7,-47,7,3);
+ g.fillStyle='#4a3b55';g.beginPath();g.moveTo(-5,-39);g.lineTo(0,-34);g.lineTo(5,-39);g.fill();
+ g.strokeStyle='#392b43';g.lineWidth=2;g.beginPath();g.moveTo(-8,-29);g.lineTo(8,-29);g.stroke();
+ // sailor scarf/collar for funny holiday look
+ g.fillStyle='#e8e8dc';g.beginPath();g.moveTo(-24,-19);g.lineTo(0,-5);g.lineTo(24,-19);g.lineTo(16,-2);g.lineTo(0,8);g.lineTo(-16,-2);g.closePath();g.fill();
+ g.strokeStyle='#52627a';g.lineWidth=2;g.beginPath();g.moveTo(-17,-12);g.lineTo(0,1);g.lineTo(17,-12);g.stroke();
+ g.fillStyle='#a51e32';g.beginPath();g.moveTo(0,-2);g.lineTo(-9,11);g.lineTo(0,18);g.lineTo(9,11);g.closePath();g.fill();
+ // infinity gauntlet on one hand
+ g.fillStyle='#b28a36';g.beginPath();g.roundRect(27,13,16,20,5);g.fill();
+ ['#e84c44','#4d9de0','#7bc56c','#d9c44c','#b37bd8'].forEach((col,i)=>{g.fillStyle=col;g.beginPath();g.arc(30+(i%3)*5,17+Math.floor(i/3)*7,2.2,0,7);g.fill()});
+ g.restore();
+}
+function nailong(cx,cy,s,pose,t){
+ g.save();g.translate(cx,cy);g.scale(s,s);
+ // tail behind
+ g.strokeStyle='#e5a72e';g.lineWidth=15;g.lineCap='round';g.beginPath();g.moveTo(18,23);g.quadraticCurveTo(47,40,39,10);g.stroke();
+ // round body
+ let b=g.createLinearGradient(-28,-35,32,43);b.addColorStop(0,'#ffe57a');b.addColorStop(.6,'#f8c43f');b.addColorStop(1,'#d98c20');
+ g.fillStyle=b;g.beginPath();g.ellipse(0,4,34,43,0,0,7);g.fill();
+ // belly
+ g.fillStyle='#ffe9ad';g.beginPath();g.ellipse(0,18,22,25,0,0,7);g.fill();
+ // head
+ g.fillStyle='#ffd65c';g.beginPath();g.ellipse(0,-29,32,29,0,0,7);g.fill();
+ // tiny horns
+ g.fillStyle='#e8a82d';g.beginPath();g.moveTo(-20,-49);g.lineTo(-25,-62);g.lineTo(-10,-51);g.fill();g.beginPath();g.moveTo(20,-49);g.lineTo(25,-62);g.lineTo(10,-51);g.fill();
+ // eyes
+ for(const ex of [-12,12]){g.fillStyle='#fff';g.beginPath();g.ellipse(ex,-34,8,10,0,0,7);g.fill();g.fillStyle='#28734b';g.beginPath();g.arc(ex+1,-33,5,0,7);g.fill();g.fillStyle='#102d23';g.beginPath();g.arc(ex+1,-33,2.6,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(ex-1,-37,2,0,7);g.fill()}
+ // snout and smile
+ g.fillStyle='#e7a52b';g.beginPath();g.ellipse(0,-19,9,5,0,0,7);g.fill();
+ g.strokeStyle='#8c551d';g.lineWidth=2;g.beginPath();g.moveTo(-6,-13);g.quadraticCurveTo(0,-8,7,-13);g.stroke();
+ // arms, tiny feet
+ line([-26,-1],[-35,pose?-17:12],10,'#edb331');line([26,-1],[35,pose?-18:12],10,'#edb331');
+ g.fillStyle='#d99425';g.beginPath();g.ellipse(-17,43,11,6,0,0,7);g.ellipse(17,43,11,6,0,0,7);g.fill();
+ if(pose){g.strokeStyle='#a76a1e';g.lineWidth=3;g.beginPath();g.moveTo(34,-17);g.lineTo(41,-28);g.lineTo(43,-17);g.stroke()}
+ g.restore();
+}
+function draw(ms){let t=ms/1000;g.clearRect(0,0,W,H);let bg=g.createRadialGradient(W/2,H*.48,4,W/2,H*.48,Math.max(W,H)*.8);bg.addColorStop(0,'#11121c');bg.addColorStop(1,'#000');g.fillStyle=bg;g.fillRect(0,0,W,H);
+ for(const s of stars){let a=.3+.7*(.5+.5*Math.sin(t*2+s.p));g.fillStyle=`rgba(255,255,255,${a})`;g.beginPath();g.arc(s.x,s.y,s.r,0,7);g.fill()}
+ const base=Math.min(H*.68,H-205),u=Math.min(W/7.8,61);let id=0;
+ for(let r=0;r<4;r++){let n=r+1;for(let j=0;j<n;j++){let xx=W/2+(j-(n-1)/2)*u*1.48,yy=base-(3-r)*u*1.22,sc=u/59*(r===0?.9:1);if(mode===0)thanos(xx,yy,sc,j%2,t);else nailong(xx,yy,sc,j%2,t);id++}}
+ // mint glowing spiral ribbon
+ g.save();g.strokeStyle='#9bffb6';g.lineWidth=4;g.lineCap='round';g.shadowColor='#8bffad';g.shadowBlur=14;g.beginPath();for(let i=0;i<=420;i++){let q=i/420,yy=base-H*.49*q,rr=W*.37*(1-q)+7,ang=q*Math.PI*2*3.1-t*.18,xx=W/2+Math.cos(ang)*rr;if(!i)g.moveTo(xx,yy);else g.lineTo(xx,yy)}g.stroke();g.restore();
+ // stars on the garland
+ for(let i=0;i<19;i++){let q=(i+.5)/20,ang=q*Math.PI*6.2-t*.18,rr=W*.36*(1-q)+8,xx=W/2+Math.cos(ang)*rr,yy=base-H*.49*q;g.save();g.translate(xx,yy);g.rotate(t*.25+i);g.fillStyle='#ffe46a';g.shadowColor='#ffe46a';g.shadowBlur=15;g.beginPath();for(let z=0;z<10;z++){let a=-Math.PI/2+z*Math.PI/5,r=z%2?5:11;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.closePath();g.fill();g.restore()}
+ // tree topper
+ g.save();g.translate(W/2,base-H*.5-12);g.rotate(Math.sin(t)*.08);g.fillStyle='#fff18a';g.shadowColor='#ffe65b';g.shadowBlur=27;g.beginPath();for(let z=0;z<10;z++){let a=-Math.PI/2+z*Math.PI/5,r=z%2?11:30;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.closePath();g.fill();g.restore();
+ // greeting and presents
+ g.save();g.translate(W*.19,Math.max(112,base-H*.49-50));g.rotate(-.16);g.fillStyle='#ffd75d';g.shadowColor='#ffd75d';g.shadowBlur=10;g.font=`bold ${Math.min(25,W*.064)}px cursive`;g.fillText('Merry',-28,0);g.fillText('Christmas',-28,24);g.restore();
+ g.textAlign='center';g.font='bold 23px Georgia';g.fillStyle='#55e9b1';g.shadowColor='#55e9b1';g.shadowBlur=10;g.fillText('M E R R Y',W/2,base+78);g.fillStyle='#ff779f';g.fillText('C H R I S T M A S',W/2,base+106);g.shadowBlur=0;
+ g.save();g.translate(W*.82,base+53);g.fillStyle='#079963';g.fillRect(-18,-17,36,32);g.fillStyle='#e63e50';g.fillRect(-4,-17,8,32);g.fillRect(-18,-5,36,6);g.strokeStyle='#e63e50';g.lineWidth=4;g.beginPath();g.ellipse(-7,-21,8,5,-.5,0,7);g.ellipse(7,-21,8,5,.5,0,7);g.stroke();g.restore();
+ requestAnimationFrame(draw)}
+ document.getElementById('switch').onclick=()=>{mode=1-mode;document.getElementById('switch').textContent=mode?'切换：灭霸圣诞树 💜':'切换：奶龙圣诞树 🐲'};
+ addEventListener('resize',resize);resize();requestAnimationFrame(draw);
+})();
+</script></body></html>
