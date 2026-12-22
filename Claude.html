@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Frozen Crystal Tree</title>
+<meta name="claude:search" content="An animated Christmas tree made of glowing ice-blue particles, with a snowflake on top, a spiral light ribbon and falling snow. Drag to spin it or replay the build animation.">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#02030c;--ink:#eef8ff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+h1{position:fixed;left:0;right:0;bottom:0;margin:0;padding:0 8px calc(5vh + env(safe-area-inset-bottom,0px));text-align:center;font:400 clamp(38px,9vw,64px) "Great Vibes",cursive;color:var(--ink);text-shadow:0 0 12px #bfe6ff,0 0 32px #4aa8ff;pointer-events:none}
+button{position:fixed;right:16px;top:calc(16px + env(safe-area-inset-top,0px));background:#0b1a33;color:var(--ink);border:1px solid #31527a;border-radius:20px;padding:8px 16px;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Glowing crystal Christmas tree"></canvas>
+<h1>Merry Christmas</h1>
+<button id="replay">Replay</button>
+<button id="add" style="right:auto;left:16px">Add photos</button>
+<input id="file" type="file" accept="image/*" multiple hidden>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),R=Math.random,TAU=Math.PI*2;
+let W,H,S,start=performance.now(),spin=0,drag=null;
+function resize(){const d=Math.min(devicePixelRatio,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);S=Math.min(W*1.15,H*.66)}
+addEventListener('resize',resize);resize();
+
+// tree: drooping frosted tiers, a soft core and a trunk
+const tree=[];
+function add(h,r,a,s,l,al){tree.push({h,r,a,s,al,p:R()*TAU,col:`hsl(${200+R()*15},${70+R()*30}%,${l}%)`})}
+const TIERS=9;
+for(let n=0;n<TIERS;n++){
+  const base=.08+.84*Math.pow(n/TIERS,.95), rad=.37*(1-n/TIERS)+.035, count=Math.round(5200*rad/.3);
+  for(let i=0;i<count;i++){
+    const u=Math.pow(R(),.45), a=R()*TAU, rr=rad*u*(1+.09*Math.sin(a*11+n));
+    const h=base+(1-u)*.13+(R()-.5)*.014, rim=u>.86;
+    add(h,rr,a,rim?R()*1.5+.5:R()*1.1+.4,rim?78+R()*22:45+h*35+R()*15,rim?.9:.5);
+  }
+}
+for(let i=0;i<2500;i++){const h=R();add(h,(1-h)*.1*R(),R()*TAU,R()+.4,60+h*35,.45)}
+for(let i=0;i<300;i++) add(.92+R()*.09,.018*R(),R()*TAU,R()*1.6+.5,92,.9);
+const snow=Array.from({length:600},()=>({x:R(),y:R(),s:R()<.97?R()*1.3+.3:R()*2+2,v:R()*.0004+.00008}));
+const bloom=document.createElement('canvas'),bx=bloom.getContext('2d');
+
+function project(h,r,a){
+  const z=Math.sin(a)*r, k=1/(1+z*.35);
+  return [W/2+Math.cos(a)*r*S*k, H*.14+S*.5+(.5-h)*S*k+z*S*.22, k];
+}
+function flake(cx,cy,r){
+  x.strokeStyle='#fff';x.lineWidth=2;x.shadowColor='#8fd0ff';x.shadowBlur=20;
+  x.beginPath();
+  for(let i=0;i<6;i++){
+    const a=i*TAU/6-Math.PI/2, pt=(d,o=0,l=0)=>[cx+Math.cos(a)*d+Math.cos(a+o)*l,cy+Math.sin(a)*d+Math.sin(a+o)*l];
+    x.moveTo(cx,cy);x.lineTo(...pt(r));
+    for(const d of [.45,.7]) for(const o of [-.8,.8]){x.moveTo(...pt(r*d));x.lineTo(...pt(r*d,o,r*.28))}
+  }
+  x.stroke();x.shadowBlur=0;
+}
+const photos=[];let burstAt=-1e9,moved=0;
+function drawPhotos(rot,front){
+  x.globalCompositeOperation='source-over';x.globalAlpha=1;
+  photos.forEach((im,i)=>{
+    const a=i*TAU/photos.length+rot*.8;
+    if((Math.sin(a)<0)!==front) return;
+    const h=.2+(i%3)*.2, [px,py,k]=project(h,(1-h)*.3+.19,a), w=S*.13*k, ht=w*1.15;
+    const side=Math.min(im.width,im.height);
+    x.save();x.translate(px,py);x.rotate(Math.sin(a*2+i)*.08);
+    x.globalAlpha=front?1:.45;x.shadowColor='#7cc4ff';x.shadowBlur=18;
+    x.fillStyle='#f4faff';x.fillRect(-w/2,-ht/2,w,ht);x.shadowBlur=0;
+    x.drawImage(im,(im.width-side)/2,(im.height-side)/2,side,side,-w*.45,-ht/2+w*.05,w*.9,w*.9);
+    x.restore();
+  });
+  x.globalAlpha=1;
+}
+function frame(now){
+  const t=(now-start)/1000, grow=Math.min(t/4,1), rot=t*.25+spin;
+  x.globalCompositeOperation='source-over';
+  x.fillStyle='#02030c';x.fillRect(0,0,W,H);
+  x.fillStyle='#fff';
+  for(const f of snow){f.y=(f.y+f.v)%1;x.globalAlpha=.3+f.s/4;x.fillRect((f.x*W+Math.sin(t+f.y*20)*6),f.y*H,f.s,f.s)}
+  drawPhotos(rot,false);
+  x.globalCompositeOperation='lighter';
+  const bt=(now-burstAt)/2400, burst=bt<1?Math.pow(Math.sin(bt*Math.PI),2):0;
+  for(const p of tree){
+    const e=Math.max(0,Math.min((t-p.h*2.5)/1.8,1)), sc=Math.max(Math.pow(1-e,3),burst);
+    if(!e) continue;
+    const [px,py,k]=project(p.h+sc*Math.sin(p.p*3)*.25,p.r+sc*(.15+p.p*.07),p.a+rot+sc*4);
+    x.globalAlpha=p.al*(.7+.3*Math.sin(t*3+p.p));
+    x.fillStyle=p.col;x.fillRect(px,py,p.s*k,p.s*k);
+  }
+  // spiral ribbon: dim behind the tree, bright in front, fading at both ends
+  const end=Math.max(0,Math.min((t-1.5)/3,1));
+  x.lineCap='round';x.strokeStyle='#eaf8ff';
+  let prev=null;
+  for(let i=0;i<=600*end;i++){
+    const u=i/600, h=u*.86+.06, a=h*TAU*5.5+rot*1.6, q=project(h,(1-h)*.4+.025,a);
+    if(prev){
+      const edge=Math.min(1,u*8,(1-u)*8), front=Math.sin(a)<0?1:.3;
+      x.globalAlpha=.12*edge*front;x.lineWidth=7;x.beginPath();x.moveTo(prev[0],prev[1]);x.lineTo(q[0],q[1]);x.stroke();
+      x.globalAlpha=edge*front;x.lineWidth=1.4*q[2];x.stroke();
+    }
+    prev=q;
+  }
+  // glow on the ground
+  const base=H*.14+S;
+  const g=x.createRadialGradient(W/2,base,0,W/2,base,S*.3);
+  g.addColorStop(0,'rgba(150,200,255,.35)');g.addColorStop(1,'rgba(0,0,0,0)');
+  x.save();x.translate(0,base);x.scale(1,.25);x.translate(0,-base);
+  x.fillStyle=g;x.fillRect(0,base-S*.3,W,S*.6);x.restore();
+  if(t>4){x.globalAlpha=Math.min(t-4,1);const fy=H*.14-S*.035, hg=x.createRadialGradient(W/2,fy,0,W/2,fy,S*.16);
+    hg.addColorStop(0,'rgba(200,232,255,.8)');hg.addColorStop(.25,'rgba(90,170,255,.3)');hg.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=hg;x.fillRect(W/2-S*.16,fy-S*.16,S*.32,S*.32);
+    flake(W/2,fy,S*.075*(1+.05*Math.sin(t*2)))}
+  // bloom: add a blurred, shrunken copy of the frame back on top
+  const bw=Math.ceil(c.width/8), bh=Math.ceil(c.height/8);
+  if(bloom.width!==bw||bloom.height!==bh){bloom.width=bw;bloom.height=bh}
+  bx.drawImage(c,0,0,bw,bh);
+  x.globalAlpha=.55;x.drawImage(bloom,0,0,W,H);
+  drawPhotos(rot,true);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+c.onpointerdown=e=>{drag=e.clientX;moved=0;c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(drag!==null){moved+=Math.abs(e.clientX-drag);spin+=(e.clientX-drag)*.01;drag=e.clientX}};
+c.onpointerup=()=>{if(moved<8)burstAt=performance.now();drag=null};
+c.onpointercancel=()=>drag=null;
+const file=document.getElementById('file');
+document.getElementById('add').onclick=()=>file.click();
+file.onchange=()=>{for(const f of file.files){const im=new Image();im.onload=()=>{photos.push(im);if(photos.length>9)photos.shift()};im.src=URL.createObjectURL(f)}file.value=''};
+document.getElementById('replay').onclick=()=>start=performance.now();
+</script>
+</body>
+</html>
