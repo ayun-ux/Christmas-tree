@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snow Globe Christmas</title>
+<meta name="claude:search" content="An animated snow globe holding a green Christmas tree with twinkling lights, baubles, a gold star and presents on a wooden base. Tap to shake it and swirl the snow.">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%}
+body{background:#2b0f14;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffe9c2;font-family:Georgia,serif}
+canvas{width:min(94vw,66vh);aspect-ratio:4/5;cursor:pointer;touch-action:manipulation}
+h1{margin:0;font:400 clamp(36px,9vw,56px) "Great Vibes",cursive;text-shadow:0 0 18px #ff9d3c}
+p{margin:4px;opacity:.75;font-size:14px}
+</style>
+</head>
+<body>
+<canvas id="c" width="800" height="1000" aria-label="Snow globe with a Christmas tree. Tap to shake."></canvas>
+<h1>Merry Christmas</h1>
+<p>Tap the globe to shake it</p>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),R=Math.random,TAU=Math.PI*2;
+let shake=0;
+const circle=(px,py,r,col)=>{x.fillStyle=col;x.beginPath();x.arc(px,py,r,0,TAU);x.fill()};
+const flakes=Array.from({length:420},()=>({x:R()*780+10,y:R()*780+20,r:R()*3+1,vx:0,vy:0,p:R()*TAU}));
+// five tiers: [top y, bottom y, half width]
+const tiers=[[410,680,230],[340,580,195],[275,485,160],[220,395,122],[175,305,82]];
+const lights=[];
+for(const [top,bot,w] of tiers){
+  const n=Math.round(w/22);
+  for(let i=0;i<=n;i++){const u=i/n*2-1;lights.push({x:400+u*w*.82,y:bot-30-(1-u*u)*-22-Math.abs(u)*14,p:R()*TAU,c:['#ffd36b','#ff6b5a','#fff4d0','#7fd4ff'][i%4],tier:top})}
+}
+function tier(top,bot,w){
+  const g=x.createLinearGradient(400-w,0,400+w,0);
+  g.addColorStop(0,'#0c3b2a');g.addColorStop(.45,'#1f7a4d');g.addColorStop(1,'#08291f');
+  x.fillStyle=g;x.beginPath();x.moveTo(400,top);
+  x.quadraticCurveTo(400+w*.35,bot-70,400+w,bot);
+  for(let i=1;i<=8;i++){const px=400+w-i*w/4;x.quadraticCurveTo(px+w/8,bot-38,px,bot)}
+  x.quadraticCurveTo(400-w*.35,bot-70,400,top);x.fill();
+  x.strokeStyle='rgba(235,248,255,.75)';x.lineWidth=5;x.beginPath();x.moveTo(400+w,bot);
+  for(let i=1;i<=8;i++){const px=400+w-i*w/4;x.quadraticCurveTo(px+w/8,bot-38,px,bot)}
+  x.stroke();
+}
+function star(px,py,r){
+  x.fillStyle='#ffd45e';x.shadowColor='#ffb52e';x.shadowBlur=40;x.beginPath();
+  for(let i=0;i<10;i++){const a=i*TAU/10-Math.PI/2,d=i%2?r*.45:r;x.lineTo(px+Math.cos(a)*d,py+Math.sin(a)*d)}
+  x.fill();x.shadowBlur=0;
+}
+function gift(px,py,w,h,col){
+  x.fillStyle=col;x.fillRect(px,py,w,h);
+  x.fillStyle='#ffd87a';x.fillRect(px+w/2-6,py,12,h);x.fillRect(px,py+h*.3,w,9);
+  circle(px+w/2-12,py-6,10,'#ffd87a');circle(px+w/2+12,py-6,10,'#ffd87a');
+}
+function frame(now){
+  const t=now/1000;shake*=.975;
+  x.clearRect(0,0,800,1000);
+  x.save();
+  x.translate(Math.sin(t*40)*shake*14,0);
+  // wooden base
+  const wood=x.createLinearGradient(130,0,670,0);
+  wood.addColorStop(0,'#3d1c0c');wood.addColorStop(.4,'#a5592a');wood.addColorStop(1,'#35180a');
+  x.fillStyle=wood;x.beginPath();x.moveTo(190,720);x.lineTo(610,720);x.lineTo(680,930);x.quadraticCurveTo(400,985,120,930);x.fill();
+  x.fillStyle='#e8b45a';x.fillRect(265,840,270,52);
+  x.fillStyle='#4a2108';x.font='italic 32px Georgia';x.textAlign='center';x.fillText('Joy · 2026',400,877);
+  // sky inside the globe
+  x.save();x.beginPath();x.arc(400,410,370,0,TAU);
+  const sky=x.createRadialGradient(400,470,30,400,410,370);
+  sky.addColorStop(0,'#3d5d93');sky.addColorStop(1,'#0b1233');
+  x.fillStyle=sky;x.fill();x.clip();
+  circle(575,205,38,'#fff0c4');circle(592,193,34,'#1c2a55');
+  x.fillStyle='#e8f2ff';x.beginPath();x.moveTo(0,800);x.lineTo(0,715);x.quadraticCurveTo(220,650,400,705);x.quadraticCurveTo(600,755,800,680);x.lineTo(800,800);x.fill();
+  x.fillStyle='#5a2e18';x.fillRect(375,660,50,60);
+  for(const [top,bot,w] of tiers) tier(top,bot,w);
+  for(const l of lights){
+    x.shadowColor=l.c;x.shadowBlur=22;x.globalAlpha=.65+.35*Math.sin(t*3+l.p);
+    circle(l.x,l.y,7,l.c);
+  }
+  x.globalAlpha=1;x.shadowBlur=0;
+  [[340,520,'#d8343f'],[470,445,'#e9a825'],[360,365,'#d8343f'],[505,620,'#d8343f'],[300,625,'#e9a825'],[425,270,'#e9a825']].forEach(([a,b,col])=>{circle(a,b,15,col);circle(a-5,b-5,4,'rgba(255,255,255,.8)')});
+  star(400,170,40+Math.sin(t*2)*2);
+  gift(235,665,82,66,'#c92f3b');gift(478,678,70,54,'#2e8b78');gift(532,650,58,78,'#7a3f9d');
+  // snow
+  for(const f of flakes){
+    f.vx*=.97;f.vy*=.97;
+    f.x+=f.vx+Math.sin(t+f.p)*.3;f.y+=f.vy+f.r*.25;
+    if(f.y>790){f.y=30;f.x=R()*760+20}
+    if(f.y<30)f.vy=Math.abs(f.vy);
+    if(f.x<35||f.x>765){f.vx*=-1;f.x=Math.max(35,Math.min(765,f.x))}
+    circle(f.x,f.y,f.r,'rgba(255,255,255,.85)');
+  }
+  x.restore();
+  // glass shine
+  x.lineCap='round';x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=4;x.beginPath();x.arc(400,410,370,0,TAU);x.stroke();
+  x.strokeStyle='rgba(255,255,255,.25)';x.lineWidth=22;x.beginPath();x.arc(400,410,330,Math.PI*1.08,Math.PI*1.38);x.stroke();
+  x.restore();
+  requestAnimationFrame(frame);
+}
+c.onclick=()=>{shake=1;for(const f of flakes){f.vx=(R()-.5)*22;f.vy=-R()*20}};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

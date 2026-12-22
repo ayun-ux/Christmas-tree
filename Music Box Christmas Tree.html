@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Music Box Christmas Tree</title>
+<meta name="claude:search" content="A musical Christmas tree where each bauble plays a chime note when tapped. Once every bauble has been played, the gold star lights up and the tree plays Jingle Bells.">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(circle at 50% 35%,#4a1830,#14060f 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffe9bd;font-family:Georgia,serif}
+h1{margin:0;font:400 clamp(34px,8vw,52px) "Great Vibes",cursive;text-shadow:0 0 16px #ffb347}
+svg{width:min(94vw,56vh);touch-action:manipulation}
+.b{cursor:pointer;transform-box:fill-box;transform-origin:top center}
+.b circle{filter:brightness(.7)}
+.b.on circle{filter:brightness(1.15) drop-shadow(0 0 8px #ffe08a)}
+.b.ring{animation:r .6s}
+@keyframes r{25%{rotate:18deg}60%{rotate:-12deg}}
+#star{fill:#5c4a33;cursor:pointer;transition:fill .6s}
+#star.lit{fill:#ffd45e;filter:drop-shadow(0 0 18px #ffc43d)}
+p{margin:8px 16px;text-align:center}
+</style>
+</head>
+<body>
+<h1>Music Box Tree</h1>
+<svg id="s" viewBox="0 0 400 480" aria-label="Christmas tree with musical baubles">
+<g fill="#17603f" stroke="#0d3d29" stroke-width="3" stroke-linejoin="round">
+<path d="M200 250 L370 420 Q200 455 30 420Z"/><path d="M200 165 L335 320 Q200 355 65 320Z"/><path d="M200 90 L300 225 Q200 252 100 225Z"/><path d="M200 45 L262 135 Q200 155 138 135Z"/>
+</g>
+<rect x="178" y="436" width="44" height="40" fill="#6b3a1c"/>
+<path id="star" role="button" aria-label="Star" d="M200 8 L212 36 L242 39 L219 58 L227 89 L200 72 L173 89 L181 58 L158 39 L188 36Z"/>
+</svg>
+<p id="msg" aria-live="polite">Tap every bauble to wake the star</p>
+<script>
+const svg=document.getElementById('s'),star=document.getElementById('star'),msg=document.getElementById('msg'),NS='http://www.w3.org/2000/svg';
+const F={C:523.25,D:587.33,E:659.25,F:698.46,G:783.99,A:880,B:987.77,c:1046.5};
+let ac,playing=false;
+function chime(f,when=0){
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+  const t=ac.currentTime+when;
+  [[1,.25],[3,.05],[5.4,.02]].forEach(([m,v])=>{
+    const o=ac.createOscillator(),g=ac.createGain();
+    o.frequency.value=f*m;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+1.4/Math.sqrt(m));
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1.5);
+  });
+}
+// [x, y, note, colour]: low notes at the bottom, high notes at the top
+const balls=[[95,400,'C','#d8343f'],[200,415,'D','#e9a825'],[300,398,'E','#3f8fd8'],[140,300,'F','#b455c9'],[255,305,'G','#d8343f'],[160,213,'A','#3f8fd8'],[240,205,'B','#e9a825'],[200,122,'c','#f06292']].map(([cx,cy,n,col])=>{
+  const g=document.createElementNS(NS,'g');g.setAttribute('class','b');g.setAttribute('role','button');g.setAttribute('aria-label','Bauble, note '+n.toUpperCase());
+  g.innerHTML=`<path d="M${cx} ${cy-26}v10" stroke="#f3d58a" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="19" fill="${col}"/><ellipse cx="${cx-6}" cy="${cy-7}" rx="5" ry="3" fill="#fff" opacity=".7"/>`;
+  svg.appendChild(g);
+  const b={g,n};
+  g.onclick=()=>{ring(b);chime(F[n]);if(!star.classList.contains('lit'))check()};
+  return b;
+});
+function ring(b){b.g.classList.remove('ring');void b.g.getBoundingClientRect();b.g.classList.add('on','ring')}
+function check(){
+  const left=balls.filter(b=>!b.g.classList.contains('on')).length;
+  if(left){msg.textContent=left+(left>1?' baubles':' bauble')+' to go';return}
+  star.classList.add('lit');msg.textContent='Merry Christmas! Tap the star to hear it again';setTimeout(song,700);
+}
+function song(){
+  if(playing)return;playing=true;
+  const tune='E E E2 E E E2 E G C D E4 F F F F F E E E E D D E D2 G2'.split(' ');
+  let at=0;
+  for(const s of tune){
+    const n=s[0],len=+(s.slice(1)||1),b=balls.find(b=>b.n===n);
+    chime(F[n],at);setTimeout(()=>ring(b),at*1000);at+=len*.27;
+  }
+  setTimeout(()=>playing=false,at*1000);
+}
+star.onclick=()=>{if(star.classList.contains('lit'))song()};
+</script>
+</body>
+</html>
