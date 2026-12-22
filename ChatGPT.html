@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#030714">
+<title>Frozen Crystal Tree · Merry Christmas</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030714;color:#eaf8ff}
+body{font-family:Georgia,"Times New Roman",serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation}
+.hint{position:fixed;top:18px;left:0;right:0;text-align:center;font:11px/1.5 system-ui,sans-serif;letter-spacing:3px;color:#9abbd3;opacity:.7;pointer-events:none}
+.message{position:fixed;bottom:max(8vh,38px);left:0;right:0;text-align:center;font-size:clamp(28px,8vw,54px);font-style:italic;font-weight:bold;letter-spacing:-1.5px;color:#fff;text-shadow:0 0 7px #fff,0 0 18px #8deaff,0 0 36px #4ebcff;opacity:0;animation:appear 3s 3s forwards;pointer-events:none}
+.sub{position:fixed;bottom:22px;left:0;right:0;text-align:center;font:10px system-ui,sans-serif;letter-spacing:3px;color:#7397b3;opacity:.55;pointer-events:none}
+@keyframes appear{to{opacity:1}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="hint">✦ &nbsp; F R O S T E D &nbsp; W I N T E R &nbsp; ✦</div>
+<div class="message">Merry Christmas</div>
+<div class="sub">TOUCH THE STARS · MAKE A WISH</div>
+<script>
+(()=>{
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+let w,h,dpr,stars=[],dust=[],sparkles=[],touchFlash=0,rotation=0,last=0;
+const rand=(a,b)=>a+Math.random()*(b-a);
+function resize(){
+ dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;
+ canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ stars=Array.from({length:Math.floor(w*h/1900)},()=>({x:Math.random()*w,y:Math.random()*h,r:rand(.35,1.35),a:rand(.2,.9),p:rand(0,6.28)}));
+ dust=Array.from({length:2400},()=>({u:Math.random(),v:Math.random(),p:rand(0,6.28),s:rand(.35,1.65)}));
+}
+function treePoint(u,v,t){
+ const H=Math.min(h*.61,510),baseY=h*.70,half=Math.min(w*.34,190);
+ const y=baseY-u*H;
+ const radius=(1-u)*half*(.12+.88*v);
+ const a=v*Math.PI*2 + t*.12 + u*2.1;
+ return {x:w/2+Math.cos(a)*radius,y:y+Math.sin(a)*radius*.20,z:Math.sin(a)};
+}
+function drawSnowflake(x,y,r,alpha){
+ ctx.save();ctx.translate(x,y);ctx.strokeStyle=`rgba(230,250,255,${alpha})`;ctx.lineWidth=1.6;
+ ctx.shadowBlur=17;ctx.shadowColor='#b8f3ff';
+ for(let i=0;i<6;i++){ctx.rotate(Math.PI/3);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-r);ctx.moveTo(0,-r*.65);ctx.lineTo(-r*.18,-r*.82);ctx.moveTo(0,-r*.65);ctx.lineTo(r*.18,-r*.82);ctx.stroke()}
+ ctx.restore();
+}
+function frame(ms){
+ const t=ms/1000;rotation+=.0018;
+ ctx.clearRect(0,0,w,h);
+ const bg=ctx.createRadialGradient(w/2,h*.48,5,w/2,h*.48,Math.max(w,h)*.8);
+ bg.addColorStop(0,'#081a32');bg.addColorStop(.55,'#040c1d');bg.addColorStop(1,'#01030b');
+ ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ for(const s of stars){let a=s.a*(.55+.45*Math.sin(t*1.3+s.p));ctx.fillStyle=`rgba(210,238,255,${a})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill()}
+ const H=Math.min(h*.61,510),baseY=h*.70,half=Math.min(w*.34,190);
+ // Soft aura
+ let glow=ctx.createRadialGradient(w/2,baseY-H*.42,3,w/2,baseY-H*.42,half*1.8);
+ glow.addColorStop(0,'rgba(83,194,255,.16)');glow.addColorStop(1,'rgba(25,95,180,0)');
+ ctx.fillStyle=glow;ctx.fillRect(w/2-half*2,baseY-H,w+half*2,H*1.5);
+ // Particle tree
+ for(const p of dust){
+  const q=treePoint(p.u,p.v,t+rotation),tw=.45+.55*Math.sin(t*2+p.p);
+  const size=p.s*(.65+q.u*.55);
+  ctx.fillStyle=`rgba(${Math.round(155+80*tw)},${Math.round(213+40*tw)},255,${.18+tw*.72})`;
+  ctx.shadowBlur=tw*8;ctx.shadowColor='#8deaff';
+  ctx.beginPath();ctx.arc(q.x,q.y,size,0,Math.PI*2);ctx.fill();
+ }
+ ctx.shadowBlur=0;
+ // Spiral light ribbon
+ ctx.beginPath();
+ for(let i=0;i<=500;i++){
+  const u=i/500,angle=u*Math.PI*2*4.1-t*1.1;
+  const r=(1-u)*half*.98+4;
+  const x=w/2+Math.cos(angle)*r,y=baseY-u*H+Math.sin(angle)*r*.20;
+  if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+ }
+ ctx.strokeStyle='rgba(188,242,255,.9)';ctx.lineWidth=1.3;ctx.shadowBlur=13;ctx.shadowColor='#a4edff';ctx.stroke();ctx.shadowBlur=0;
+ // A few bright ornaments
+ for(let i=0;i<22;i++){
+  const u=(i+.5)/23,v=(i*.618)%1,q=treePoint(u,v,t+rotation);
+  const a=.55+.45*Math.sin(t*2+i);
+  ctx.fillStyle=`rgba(240,253,255,${a})`;ctx.shadowBlur=12;ctx.shadowColor='#8ceaff';
+  ctx.beginPath();ctx.arc(q.x,q.y,1.1+a*1.3,0,Math.PI*2);ctx.fill();
+ }
+ ctx.shadowBlur=0;
+ // Top star and snowflake
+ const topY=baseY-H-8;
+ ctx.save();ctx.translate(w/2,topY);ctx.rotate(Math.sin(t*.7)*.08);
+ ctx.shadowBlur=25;ctx.shadowColor='#a8efff';
+ const g=ctx.createRadialGradient(0,0,1,0,0,22);g.addColorStop(0,'#fff');g.addColorStop(.25,'#dffaff');g.addColorStop(1,'rgba(117,222,255,0)');
+ ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,22,0,Math.PI*2);ctx.fill();
+ drawSnowflake(0,0,22,.98);ctx.restore();
+ // Ground glow
+ const ground=ctx.createRadialGradient(w/2,baseY+8,2,w/2,baseY+8,half*1.5);
+ ground.addColorStop(0,'rgba(110,210,255,.17)');ground.addColorStop(1,'rgba(30,80,140,0)');
+ ctx.fillStyle=ground;ctx.beginPath();ctx.ellipse(w/2,baseY+8,half*1.5,18,0,0,Math.PI*2);ctx.fill();
+ // Tap burst
+ if(touchFlash>0){for(let i=0;i<45;i++){let a=i/45*Math.PI*2,r=(1-touchFlash)*100;ctx.fillStyle=`rgba(210,245,255,${touchFlash})`;ctx.beginPath();ctx.arc(w/2+Math.cos(a)*r,baseY-H*.45+Math.sin(a)*r,1.5,0,Math.PI*2);ctx.fill()}touchFlash-=.025}
+ requestAnimationFrame(frame);
+}
+canvas.addEventListener('pointerdown',()=>{touchFlash=1});
+addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
