@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crystal Ball Collection</title>
+<meta name="claude:search" content="Eight animated crystal balls you switch between with arrow buttons, each with its own interaction: decorate a pine, move the moon, stir blossoms, feed a fish, spin a galaxy, light a house, set off fireworks and gather fireflies.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%}
+body{background:#0d0a18;color:#f4ecff;font-family:Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+h1{font-weight:400;font-style:italic;margin:4px}
+p{margin:6px 16px;min-height:1.5em}
+canvas{width:min(94vw,58vh);aspect-ratio:5/6;touch-action:none}
+nav{display:flex;align-items:center;gap:18px}
+button{width:56px;height:46px;border-radius:23px;border:1px solid #8d7ab8;background:#241a3f;color:inherit;font-size:22px;cursor:pointer}
+</style>
+</head>
+<body>
+<h1 id="name"></h1>
+<p id="tip" aria-live="polite"></p>
+<canvas id="c" width="300" height="360"></canvas>
+<nav><button id="prev" aria-label="Previous ball">‹</button><span id="n"></span><button id="next" aria-label="Next ball">›</button></nav>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),R=Math.random,TAU=Math.PI*2,$=id=>document.getElementById(id);
+const d=3;c.width=900;c.height=1080;x.scale(d,d);
+const dot=(a,b,r,col)=>{x.fillStyle=col;x.beginPath();x.arc(a,b,r,0,TAU);x.fill()};
+const poly=(col,...p)=>{x.fillStyle=col;x.beginPath();for(let i=0;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.fill()};
+// name, tip, inner light, deep colour, particle colour, base colour
+const balls=[
+['Winter Pine','Tap to hang baubles','#5fa8ff','#08163a','#fff','#8a4f2a'],
+['Moon Dream','Drag the moon across the sky','#9a7bff','#150a33','#ffe9a8','#b08f45'],
+['Cherry Blossom','Swipe to stir the wind','#ffd1e3','#8c3d68','#ffc2d8','#4a2b3a'],
+['Deep Sea','Tap to feed the fish','#4ff0d8','#032c3c','#bffcff','#64788f'],
+['Galaxy','Swipe sideways to spin the stars','#ff6ad5','#090421','#d8e4ff','#33334a'],
+['Amber Home','Tap to switch the lights','#ffc36b','#4a1c0e','#fff3cf','#6e2430'],
+['Festival Sky','Tap to set off fireworks','#4a4f9f','#05051c','#aab4ff','#7a2c2c'],
+['Firefly Forest','Hold to call the fireflies','#2f7a55','#03150f','#e8ff7a','#4d3a22']];
+let cur=0,baubles=[],moon={x:150,y:120},wind=0,food=[],fish={x:150,y:140,d:1},spin=0,speed=.01,lit=true,sparks=[],touch=null,lastX=0;
+const parts=Array.from({length:80},()=>({x:R()*300,y:R()*300,s:R()*2+.7,p:R()*TAU,vx:0,vy:0}));
+function boom(a,b){const h=R()*360;for(let i=0;i<70;i++){const q=R()*TAU,v=Math.sqrt(R())*2.6;sparks.push({x:a,y:b,vx:Math.cos(q)*v,vy:Math.sin(q)*v,l:1,h})}}
+function scene(t){
+  if(cur===0){dot(150,330,130,'#eef6ff');for(const [y,w] of [[75,35],[110,52],[148,70]])poly('#14563c',150,y,150+w,y+70,150-w,y+70);dot(150,72,9,'#ffd75e');
+    for(const b of baubles){dot(b.x,b.y,8,b.c);dot(b.x-3,b.y-3,2,'#fff')}}
+  if(cur===1){dot(moon.x,moon.y,45,'#ffe28a');dot(moon.x+18,moon.y-12,39,'#3a2378');dot(90,255,45,'#cfc4ff');dot(150,268,55,'#e4dcff');dot(215,255,45,'#cfc4ff')}
+  if(cur===2){const s=Math.sin(t)*3+wind*14;x.strokeStyle='#4a2230';x.lineWidth=10;x.beginPath();x.moveTo(140,285);x.quadraticCurveTo(165,210,140+s,145);x.stroke();
+    for(const [a,b] of [[135,135],[100,160],[170,115],[210,135],[190,170],[125,95]])for(let i=0;i<6;i++)dot(a+s+Math.cos(i)*18,b+Math.sin(i)*14,13,i%2?'#ffc4da':'#ff8fba')}
+  if(cur===3){dot(150,340,130,'#d9b77a');for(const k of [80,105,215]){x.strokeStyle='#1d9e6a';x.lineWidth=7;x.beginPath();x.moveTo(k,265);x.quadraticCurveTo(k+Math.sin(t+k)*30,210,k,165);x.stroke()}
+    for(const f of food){f.y=Math.min(f.y+.35,240);dot(f.x,f.y,4,'#ffd07a')}
+    const g=food[0]||{x:150+Math.sin(t*.7)*70,y:140+Math.sin(t*1.3)*25},dx=g.x-fish.x;
+    fish.x+=dx*.025;fish.y+=(g.y-fish.y)*.025;if(Math.abs(dx)>3)fish.d=Math.sign(dx);
+    if(food[0]&&Math.hypot(dx,g.y-fish.y)<14)food.shift();
+    dot(fish.x,fish.y,20,'#ff9d42');poly('#ff9d42',fish.x-fish.d*15,fish.y,fish.x-fish.d*38,fish.y-16,fish.x-fish.d*38,fish.y+16);dot(fish.x+fish.d*9,fish.y-5,3,'#222')}
+  if(cur===4){spin+=speed;speed+=(.006-speed)*.02;for(let i=0;i<280;i++){const r=i*.42,a=i%2*Math.PI+r*.055+spin;dot(150+Math.cos(a)*r,150+Math.sin(a)*r*.55,2.8-i*.007,i%3?'#e9c8ff':'#7fd8ff')}}
+  if(cur===5){dot(150,345,130,'#fff1e0');x.fillStyle='#8a3b2a';x.fillRect(95,155,110,85);poly('#fff',80,160,150,100,220,160);
+    x.fillStyle=lit?'#ffdf80':'#2a2238';if(lit){x.shadowColor='#ffc040';x.shadowBlur=60}x.fillRect(110,175,28,26);x.fillRect(165,175,28,26);x.shadowBlur=0;x.fillStyle='#3a170f';x.fillRect(139,195,24,45);
+    if(lit)for(let i=0;i<6;i++){const u=(t*.2+i/6)%1;dot(185+Math.sin(u*7)*8,120-u*80,5+u*10,`rgba(255,255,255,${.3*(1-u)})`)}}
+  if(cur===6){if(R()<.01)boom(70+R()*160,70+R()*90);x.fillStyle='#02020a';for(let i=0;i<9;i++){const h=30+(i*37)%55;x.fillRect(i*34,290-h,30,h);dot(i*34+10,300-h,2,'#ffd36b')}
+    for(const s of sparks){s.x+=s.vx;s.y+=s.vy;s.vx*=.98;s.vy=s.vy*.98+.02;s.l-=.012;if(s.l>0)dot(s.x,s.y,2.2*s.l+.5,`hsl(${s.h},100%,70%)`)}
+    sparks=sparks.filter(s=>s.l>0)}
+  if(cur===7){for(let i=0;i<9;i++){const k=20+i*33,h=70+(i*47)%60;poly(i%2?'#062518':'#0a3322',k,290-h,k+28,290,k-28,290)}}
+}
+function frame(now){
+  const t=now/1000,[,,light,deep,dust,base]=balls[cur];
+  x.clearRect(0,0,300,360);
+  poly(base,80,260,220,260,255,345,45,345);
+  x.save();x.beginPath();x.arc(150,150,135,0,TAU);
+  const g=x.createRadialGradient(150,170,10,150,150,135);g.addColorStop(0,light);g.addColorStop(1,deep);x.fillStyle=g;x.fill();x.clip();
+  scene(t);
+  wind*=.97;
+  for(const q of parts){
+    if(cur===7){ // fireflies
+      const tx=touch?touch.x:q.x,ty=touch?touch.y:q.y;
+      q.vx=(q.vx+(tx-q.x)*.0012+(R()-.5)*.15)*.95;q.vy=(q.vy+(ty-q.y)*.0012+(R()-.5)*.15)*.95;
+      q.x+=q.vx;q.y+=q.vy;q.x=Math.max(20,Math.min(280,q.x));q.y=Math.max(20,Math.min(280,q.y));
+      x.globalAlpha=.55+.45*Math.sin(t*3+q.p);x.shadowColor=dust;x.shadowBlur=24;
+    }else{
+      q.y=(q.y+(cur===3?-.3:.3)*q.s+300)%300;q.x=(q.x+Math.sin(t+q.p)*.2+wind*q.s*4+300)%300;
+    }
+    dot(q.x,q.y,q.s,dust);
+  }
+  x.globalAlpha=1;x.shadowBlur=0;x.restore();
+  x.strokeStyle='#fff8';x.lineWidth=2;x.beginPath();x.arc(150,150,135,0,TAU);x.stroke();
+  x.lineCap='round';x.strokeStyle='#fff6';x.lineWidth=10;x.beginPath();x.arc(150,150,115,3.5,4.3);x.stroke();
+  x.strokeStyle=base;x.lineWidth=14;x.beginPath();x.arc(150,150,140,.85,Math.PI-.85);x.stroke();
+  requestAnimationFrame(frame);
+}
+function go(i){cur=(i+balls.length)%balls.length;touch=null;wind=0;$('name').textContent=balls[cur][0];$('tip').textContent=balls[cur][1];$('n').textContent=(cur+1)+' / '+balls.length;c.setAttribute('aria-label',balls[cur].slice(0,2).join('. '))}
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+const pos=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*300/r.width,y:(e.clientY-r.top)*360/r.height}};
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);const p=pos(e);touch=p;lastX=p.x;
+  if(cur===0){baubles.push({x:p.x,y:p.y,c:['#ff5a5f','#ffd75e','#6ec8ff','#d98cff'][baubles.length%4]});if(baubles.length>30)baubles.shift()}
+  if(cur===1)moon=p;
+  if(cur===3&&food.length<8)food.push({x:Math.max(50,Math.min(250,p.x)),y:Math.max(50,p.y)});
+  if(cur===5)lit=!lit;
+  if(cur===6)boom(p.x,p.y)};
+c.onpointermove=e=>{if(!touch)return;const p=pos(e),dx=p.x-lastX;lastX=p.x;touch=p;
+  if(cur===1)moon=p;
+  if(cur===2)wind=Math.max(-1,Math.min(1,wind+dx*.02));
+  if(cur===4)speed=Math.max(-.15,Math.min(.15,speed+dx*.001))};
+c.onpointerup=c.onpointercancel=()=>touch=null;
+go(0);requestAnimationFrame(frame);
+</script>
+</body>
+</html>
